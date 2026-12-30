@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Senga bir gapim bor</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #8f0b32 0%, #3a0314 58%, #130106 100%);
+      color: #fff;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      user-select: none;
+    }
+
+    canvas#heartCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* Kirish oynasi */
+    .intro-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 8;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(115, 8, 38, 0.72), rgba(14, 1, 6, 0.94));
+      backdrop-filter: blur(6px);
+      transition: opacity 0.4s ease;
+    }
+    .card {
+      width: 100%;
+      max-width: 350px;
+      padding: 32px 24px;
+      text-align: center;
+      border-radius: 28px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 182, 193, 0.25);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+    }
+    .card h1 {
+      margin: 0 0 10px;
+      font-size: 36px;
+      min-height: 44px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      color: #ffe6ec;
+      text-shadow: 0 0 24px rgba(255, 80, 125, 0.75);
+    }
+    .card p {
+      margin: 0;
+      font-size: 17px;
+      min-height: 28px;
+      color: rgba(255, 235, 240, 0.9);
+    }
+    .cursor::after {
+      content: "|";
+      margin-left: 3px;
+      animation: blink 0.75s infinite;
+    }
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    .btn-open {
+      margin-top: 26px;
+      padding: 14px 40px;
+      border: 0;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #ff3b6b, #be123c);
+      color: #fff;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 30px rgba(225, 29, 72, 0.6);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity 0.35s ease, transform 0.25s ease;
+    }
+    .btn-open.ready {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    /* Yuqori panel */
+    .hud-top {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      z-index: 7;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .hint-text {
+      font-size: 13px;
+      color: rgba(255, 230, 236, 0.85);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+    }
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+    .badge {
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.38);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      font-size: 12px;
+    }
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(0, 0, 0, 0.42);
+      color: #fff;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    /* Markaziy yaqinlashib chiquvchi ibora */
+    .center-flash {
+      position: fixed;
+      left: 50%;
+      top: 46%;
+      transform: translate(-50%, -50%) scale(0.7);
+      z-index: 6;
+      display: none;
+      opacity: 0;
+      width: 90%;
+      max-width: 360px;
+      text-align: center;
+      pointer-events: none;
+      transition: transform 0.28s cubic-bezier(0.22, 1.35, 0.36, 1), opacity 0.25s ease;
+    }
+    .center-flash.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1.08);
+    }
+    .center-flash .txt {
+      font-size: 32px;
+      font-weight: 800;
+      color: #fff;
+      text-shadow: 0 0 28px rgba(255, 40, 95, 1), 0 4px 20px rgba(0, 0, 0, 0.92);
+    }
+
+    /* Pastki til va uchrashuvga o'tish */
+    .bottom-wrap {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 22px;
+      z-index: 7;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 0 16px;
+    }
+    .caption-phrase {
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-size: 28px;
+      color: #fff;
+      text-shadow: 0 0 18px rgba(255, 65, 115, 0.85);
+    }
+    .caption-lang {
+      font-size: 13px;
+      color: rgba(255, 220, 230, 0.82);
+    }
+    .skip-btn {
+      padding: 8px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 200, 215, 0.35);
+      background: rgba(0, 0, 0, 0.35);
+      color: #ffe4ea;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    /* Savol sahnasi */
+    .ask-wrap, .final-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 12;
+      display: none;
+      place-items: center;
+      padding: 20px;
+      background: rgba(18, 1, 8, 0.8);
+      backdrop-filter: blur(10px);
+    }
+    .ask-card {
+      position: relative;
+      z-index: 14;
+      width: 100%;
+      max-width: 350px;
+      padding: 32px 24px;
+      text-align: center;
+      border-radius: 28px;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 195, 210, 0.28);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+    }
+    .ask-card h2 { margin: 10px 0 8px; font-size: 24px; line-height: 1.3; }
+    .ask-note { margin: 0; font-size: 14px; color: #fecdd3; min-height: 22px; }
+    .actions {
+      margin-top: 24px;
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      align-items: center;
+      min-height: 50px;
+    }
+    .btn-yes {
+      padding: 12px 28px;
+      border: 0;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #22c55e, #15803d);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-no {
+      padding: 12px 28px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: left 0.18s ease, top 0.18s ease, background 0.25s ease;
+    }
+    .btn-no.turned-yes {
+      position: static !important;
+      border: 0;
+      background: linear-gradient(135deg, #22c55e, #15803d);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="heartCanvas"></canvas>
+
+  <!-- 1. Kirish -->
+  <div class="intro-wrap" id="introWrap">
+    <div class="card">
+      <h1 id="nameEl"></h1>
+      <p id="subEl"></p>
+      <button class="btn-open" id="openBtn">Ochish</button>
+    </div>
+  </div>
+
+  <!-- 2. Yurak sahnasi -->
+  <div class="hud-top" id="hudTop">
+    <div class="hint-text">Istalgan so‘zni bosing</div>
+    <div class="hud-right">
+      <div class="badge" id="counterBadge">1 / 25</div>
+      <button class="icon-btn" id="muteBtn">🔊</button>
+    </div>
+  </div>
+
+  <div class="center-flash" id="centerFlash">
+    <div class="txt" id="flashTxt">Men seni sevaman</div>
+  </div>
+
+  <div class="bottom-wrap" id="bottomWrap">
+    <div class="caption-phrase" id="captionPhrase">Men seni sevaman</div>
+    <div class="caption-lang" id="captionLang">O‘zbekcha</div>
+    <button class="skip-btn" id="skipToAskBtn">Uchrashuv savoliga o‘tish →</button>
+  </div>
+
+  <!-- 3. 25 tildan keyingi uchrashuv savoli -->
+  <div class="ask-wrap" id="askWrap">
+    <div class="ask-card">
+      <div style="font-size: 54px;">🥰</div>
+      <h2>Uchrashuvga chiqishga rozimisan?</h2>
+      <p class="ask-note" id="askNote">To‘g‘ri javobni tanla 😊</p>
+      <div class="actions">
+        <button class="btn-yes" id="yesBtn">Ha ❤️</button>
+        <button class="btn-no" id="noBtn">Yo‘q</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Yakun -->
+  <div class="final-wrap" id="finalWrap">
+    <div class="ask-card">
+      <div style="font-size: 62px;">💖</div>
+      <h2 style="margin-top: 12px;">Uraaa! Bildim 😍</h2>
+      <p class="ask-note" id="finalText" style="font-size: 16px; color: #fff;">Unda uchrashguncha! ❤️</p>
+    </div>
+  </div>
+
+  <audio id="bgm" src="music.mp3" loop preload="auto"></audio>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    tg?.ready();
+    tg?.expand();
+    tg?.setHeaderColor?.("#130106");
+    tg?.setBackgroundColor?.("#130106");
+
+    const params = new URLSearchParams(location.search);
+    let userName = params.get("name") || "Yuragim";
+    let userSub  = params.get("sub")  || "senga bir gapim bor...";
+
+    const startParam = tg?.initDataUnsafe?.start_param;
+    if (startParam && !params.get("name")) {
+      try {
+        const decoded = JSON.parse(decodeURIComponent(escape(atob(startParam.replace(/-/g, "+").replace(/_/g, "/")))));
+        if (decoded.n) userName = decoded.n;
+        if (decoded.s) userSub  = decoded.s;
+      } catch (e) {}
+    }
+
+    const phrases = [
+      ["Men seni sevaman", "O‘zbekcha"],
+      ["Я тебя люблю", "Русский"],
+      ["Мен сені сүйемін", "Қазақша"],
+      ["Мен сени сүйөм", "Кыргызча"],
+      ["Seni seviyorum", "Türkçe"],
+      ["Mən səni sevirəm", "Azərbaycanca"],
+      ["I love you", "English"],
+      ["Je t’aime", "Français"],
+      ["Te amo", "Español"],
+      ["Ti amo", "Italiano"],
+      ["Ich liebe dich", "Deutsch"],
+      ["Eu te amo", "Português"],
+      ["Ik hou van jou", "Nederlands"],
+      ["Jag älskar dig", "Svenska"],
+      ["Jeg elsker dig", "Dansk"],
+      ["Jeg elsker deg", "Norsk"],
+      ["Minä rakastan sinua", "Suomi"],
+      ["Kocham cię", "Polski"],
+      ["Miluji tě", "Čeština"],
+      ["Te iubesc", "Română"],
+      ["Σ' αγαπώ", "Ελληνικά"],
+      ["사랑해", "한국어"],
+      ["愛してる", "日本語"],
+      ["我爱你", "中文"],
+      ["أحبك", "العربية"]
+    ];
+
+    function typeText(el, text, speed, cb) {
+      el.textContent = "";
+      el.classList.add("cursor");
+      let i = 0;
+      const t = setInterval(() => {
+        el.textContent += text[i++];
+        if (i >= text.length) {
+          clearInterval(t);
+          el.classList.remove("cursor");
+          cb && cb();
+        }
+      }, speed);
+    }
+
+    const nameEl = document.getElementById("nameEl");
+    const subEl = document.getElementById("subEl");
+    const openBtn = document.getElementById("openBtn");
+
+    typeText(nameEl, userName, 105, () => {
+      setTimeout(() => {
+        typeText(subEl, userSub, 60, () => openBtn.classList.add("ready"));
+      }, 220);
+    });
+
+    // 3D so'zlardan yurak (Canvas)
+    const canvas = document.getElementById("heartCanvas");
+    const ctx = canvas.getContext("2d");
+    let w, h, dpr;
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = canvas.width = Math.floor(window.innerWidth * dpr);
+      h = canvas.height = Math.floor(window.innerHeight * dpr);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    const cloud = [];
+    const wordPool = phrases.map(p => p[0]).concat([userName]);
+    for (let i = 0; i < 240; i++) {
+      const u = Math.random() * Math.PI * 2;
+      const r = Math.cbrt(Math.random());
+      const x = 16 * Math.pow(Math.sin(u), 3) * r;
+      const y = -(13 * Math.cos(u) - 5 * Math.cos(2 * u) - 2 * Math.cos(3 * u) - Math.cos(4 * u)) * r;
+      const z = (Math.random() - 0.5) * 14 * Math.sqrt(Math.max(0.08, 1 - r * 0.65));
+      cloud.push({
+        x, y, z,
+        text: wordPool[i % wordPool.length],
+        size: 8.5 + Math.random() * 5.5
+      });
+    }
+
+    let rotY = 0;
+    let time = 0;
+    let zoomPulse = 0; // bosilganda yurak yaqinlashib/siqiladi
+    let heartStarted = false;
+    let currentIdx = 0;
+    let autoTimer = null;
+    let flashTimer = null;
+
+    function drawHeartCloud() {
+      time += 0.025;
+      rotY += 0.009;
+      zoomPulse *= 0.89;
+
+      ctx.clearRect(0, 0, w, h);
+
+      const beat = 1 + Math.sin(time * 2.2) * 0.05 + zoomPulse * 0.24;
+      const baseScale = Math.min(w, h) * 0.025 * beat;
+      const cx = w * 0.5;
+      const cy = h * 0.45;
+
+      const glow = ctx.createRadialGradient(cx, cy, baseScale * 2, cx, cy, baseScale * 22);
+      glow.addColorStop(0, `rgba(255, 42, 96, ${0.28 + zoomPulse * 0.25})`);
+      glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
+
+      const cosR = Math.cos(rotY);
+      const sinR = Math.sin(rotY);
+
+      const projected = cloud.map((p) => {
+        const rx = p.x * cosR - p.z * sinR;
+        const rz = p.x * sinR + p.z * cosR;
+        const fov = 34 / (34 + rz - zoomPulse * 6);
+        return {
+          text: p.text,
+          size: p.size,
+          sx: cx + rx * baseScale * fov,
+          sy: cy + p.y * baseScale * fov,
+          rz,
+          fov
+        };
+      });
+
+      projected.sort((a, b) => a.rz - b.rz);
+
+      for (const item of projected) {
+        const alpha = Math.max(0.16, Math.min(0.95, (item.rz + 13) / 24));
+        const fontPx = Math.max(9, item.size * dpr * item.fov);
+        ctx.save();
+        ctx.font = `600 ${fontPx}px system-ui, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = `rgba(255, ${Math.floor(110 + alpha * 120)}, ${Math.floor(145 + alpha * 90)}, ${alpha})`;
+        ctx.fillText(item.text, item.sx, item.sy);
+        ctx.restore();
+      }
+
+      requestAnimationFrame(drawHeartCloud);
+    }
+    drawHeartCloud();
+
+    const introWrap = document.getElementById("introWrap");
+    const hudTop = document.getElementById("hudTop");
+    const bottomWrap = document.getElementById("bottomWrap");
+    const centerFlash = document.getElementById("centerFlash");
+    const flashTxt = document.getElementById("flashTxt");
+    const captionPhrase = document.getElementById("captionPhrase");
+    const captionLang = document.getElementById("captionLang");
+    const counterBadge = document.getElementById("counterBadge");
+    const askWrap = document.getElementById("askWrap");
+    const finalWrap = document.getElementById("finalWrap");
+    const bgm = document.getElementById("bgm");
+    const muteBtn = document.getElementById("muteBtn");
+
+    function showAskScreen() {
+      clearInterval(autoTimer);
+      clearTimeout(flashTimer);
+      heartStarted = false;
+      hudTop.style.display = "none";
+      bottomWrap.style.display = "none";
+      centerFlash.style.display = "none";
+      askWrap.style.display = "grid";
+      tg?.HapticFeedback?.impactOccurred("medium");
+    }
+
+    function applyPhrase(idx, withZoom) {
+      const [phrase, lang] = phrases[idx];
+      captionPhrase.textContent = phrase;
+      captionLang.textContent = lang;
+      counterBadge.textContent = `${idx + 1} / ${phrases.length}`;
+
+      if (withZoom) {
+        zoomPulse = 1;
+        flashTxt.textContent = phrase;
+        centerFlash.style.display = "block";
+        centerFlash.classList.remove("show");
+        void centerFlash.offsetWidth;
+        centerFlash.classList.add("show");
+        tg?.HapticFeedback?.impactOccurred("heavy");
+
+        clearTimeout(flashTimer);
+        flashTimer = setTimeout(() => {
+          centerFlash.classList.remove("show");
+          setTimeout(() => { centerFlash.style.display = "none"; }, 240);
+        }, 950);
+      }
+    }
+
+    function stepAuto() {
+      if (!heartStarted) return;
+      if (currentIdx >= phrases.length - 1) {
+        showAskScreen();
+        return;
+      }
+      currentIdx++;
+      applyPhrase(currentIdx, false);
+    }
+
+    openBtn.addEventListener("click", () => {
+      tg?.HapticFeedback?.impactOccurred("medium");
+      introWrap.style.opacity = "0";
+      setTimeout(() => {
+        introWrap.style.display = "none";
+        hudTop.style.display = "flex";
+        bottomWrap.style.display = "flex";
+        heartStarted = true;
+        currentIdx = 0;
+        applyPhrase(0, true);
+
+        clearInterval(autoTimer);
+        autoTimer = setInterval(stepAuto, 2000);
+      }, 280);
+      bgm.play().catch(() => {});
+    });
+
+    canvas.addEventListener("pointerdown", () => {
+      if (!heartStarted) return;
+      if (currentIdx >= phrases.length - 1) {
+        showAskScreen();
+        return;
+      }
+      currentIdx++;
+      applyPhrase(currentIdx, true);
+    });
+
+    document.getElementById("skipToAskBtn").addEventListener("click", showAskScreen);
+
+    muteBtn.addEventListener("click", () => {
+      bgm.muted = !bgm.muted;
+      muteBtn.textContent = bgm.muted ? "🔇" : "🔊";
+    });
+
+    // "Yo'q" 5 marta qochadi, keyin "Ha" ga aylanadi
+    const noBtn = document.getElementById("noBtn");
+    const yesBtn = document.getElementById("yesBtn");
+    const askNote = document.getElementById("askNote");
+    let escapes = 0;
+    const maxEscapes = 5;
+    const notes = [
+      "Ey, qayoqqa? 😅",
+      "Yo‘q bosib bo‘lmaydi 😜",
+      "Yana bir urinib ko‘r 🤭",
+      "Baribir Ha deysan 😂",
+      "Tamom, endi bu ham Ha! ❤️"
+    ];
+
+    function showFinal() {
+      tg?.HapticFeedback?.notificationOccurred("success");
+      askWrap.style.display = "none";
+      finalWrap.style.display = "grid";
+      document.getElementById("finalText").textContent = `${userName}, uchrashguncha! ❤️`;
+    }
+
+    function evadeNo() {
+      if (escapes >= maxEscapes) {
+        showFinal();
+        return;
+      }
+      tg?.HapticFeedback?.impactOccurred("light");
+      askNote.textContent = notes[escapes];
+      escapes++;
+
+      if (escapes >= maxEscapes) {
+        noBtn.textContent = "Ha ❤️";
+        noBtn.classList.add("turned-yes");
+        return;
+      }
+
+      const pad = 20;
+      const maxX = window.innerWidth - noBtn.offsetWidth - pad;
+      const maxY = window.innerHeight - noBtn.offsetHeight - pad;
+      noBtn.style.position = "fixed";
+      noBtn.style.zIndex = "30";
+      noBtn.style.left = Math.max(pad, Math.floor(Math.random() * maxX)) + "px";
+      noBtn.style.top = Math.max(pad, Math.floor(Math.random() * maxY)) + "px";
+    }
+
+    noBtn.addEventListener("click", (e) => { e.preventDefault(); evadeNo(); });
+    noBtn.addEventListener("touchstart", (e) => {
+      if (escapes < maxEscapes) { e.preventDefault(); evadeNo(); }
+    }, { passive: false });
+    yesBtn.addEventListener("click", showFinal);
+  </script>
+</body>
+</html>

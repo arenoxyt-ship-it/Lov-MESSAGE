@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Senga bir gapim bor</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      height: 100vh;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at center, #7a0c2e 0%, #3a0414 55%, #160208 100%);
+      color: #fff;
+      font-family: system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+
+    /* Orqa fondagi suzuvchi so'zlar */
+    .bg-words {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      opacity: 0.14;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .bg-word {
+      position: absolute;
+      animation: floatUp linear infinite;
+    }
+    @keyframes floatUp {
+      from { transform: translateY(110vh); }
+      to   { transform: translateY(-20vh); }
+    }
+
+    .card {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      padding: 30px 24px;
+      max-width: 340px;
+      width: 90%;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 26px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.5);
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: 32px;
+      min-height: 40px;
+      letter-spacing: 0.4px;
+    }
+    .sub {
+      margin: 0;
+      font-size: 17px;
+      opacity: 0.9;
+      min-height: 26px;
+    }
+    .cursor::after {
+      content: "|";
+      margin-left: 2px;
+      animation: blink 0.8s infinite;
+    }
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    .btn {
+      margin-top: 24px;
+      padding: 13px 34px;
+      border: 0;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #fb7185, #e11d48);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(225, 29, 72, 0.45);
+      transition: transform 0.15s ease, opacity 0.3s ease;
+    }
+    .btn:active { transform: scale(0.95); }
+
+    /* Asosiy 25 til bosqichi */
+    .stage {
+      display: none;
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      padding: 24px;
+      cursor: pointer;
+      width: 100%;
+    }
+    .heart {
+      font-size: 68px;
+      margin-bottom: 14px;
+      display: inline-block;
+      animation: beat 1.15s ease-in-out infinite;
+    }
+    @keyframes beat {
+      0%, 100% { transform: scale(1); }
+      50%      { transform: scale(1.16); }
+    }
+    .phrase {
+      font-size: 31px;
+      font-weight: 700;
+      line-height: 1.25;
+      min-height: 80px;
+      transition: opacity 0.2s ease;
+    }
+    .lang {
+      margin-top: 8px;
+      font-size: 13px;
+      opacity: 0.72;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+    }
+    .counter {
+      margin-top: 10px;
+      font-size: 12px;
+      opacity: 0.55;
+    }
+    .hint {
+      margin-top: 24px;
+      font-size: 13px;
+      opacity: 0.6;
+    }
+    .skip-btn {
+      margin-top: 18px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.25);
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    /* Uchrashuv savoli */
+    .ask-stage {
+      display: none;
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100vh;
+      place-items: center;
+    }
+    .ask-card {
+      position: relative;
+      z-index: 3;
+      text-align: center;
+      padding: 32px 24px;
+      max-width: 340px;
+      width: 90%;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 26px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.5);
+    }
+    .ask-card h2 {
+      margin: 12px 0 8px;
+      font-size: 24px;
+      line-height: 1.3;
+    }
+    .actions {
+      margin-top: 24px;
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      align-items: center;
+      min-height: 48px;
+    }
+    .btn-yes {
+      padding: 12px 28px;
+      border: 0;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(22, 163, 74, 0.4);
+    }
+    .btn-no {
+      padding: 12px 28px;
+      border: 1px solid rgba(255,255,255,0.3);
+      border-radius: 999px;
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: left 0.2s ease, top 0.2s ease, background 0.25s ease;
+    }
+    .btn-no.turned-yes {
+      position: static !important;
+      border: 0;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      box-shadow: 0 8px 20px rgba(22, 163, 74, 0.4);
+    }
+
+    /* Final */
+    .final-stage {
+      display: none;
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      padding: 28px;
+      max-width: 340px;
+      width: 90%;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 26px;
+      backdrop-filter: blur(12px);
+    }
+
+    .mute {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 10;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.25);
+      background: rgba(0,0,0,0.4);
+      color: #fff;
+      font-size: 18px;
+      cursor: pointer;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-words" id="bgWords"></div>
+
+  <!-- 1. Kirish (o'zi yoziladigan matn) -->
+  <div class="card" id="intro">
+    <h1 id="name"></h1>
+    <p class="sub" id="sub"></p>
+    <button class="btn" id="openBtn" style="opacity:0; pointer-events:none;">Ochish</button>
+  </div>
+
+  <!-- 2. 25 til bosqichi -->
+  <div class="stage" id="stage">
+    <div class="heart">❤️</div>
+    <div class="phrase" id="phrase">Men seni sevaman</div>
+    <div class="lang" id="lang">O‘zbekcha</div>
+    <div class="counter" id="counter">1 / 25</div>
+    <div class="hint">Davom etish uchun ekranga bosing</div>
+    <button class="skip-btn" id="skipBtn">Savolga o‘tish →</button>
+  </div>
+
+  <!-- 3. Uchrashuvga chiqish savoli -->
+  <div class="ask-stage" id="askStage">
+    <div class="ask-card">
+      <div class="heart" style="font-size:52px; margin-bottom:4px;">🥰</div>
+      <h2>Uchrashuvga chiqishga rozimisan?</h2>
+      <p class="sub" id="askNote" style="font-size:14px; opacity:0.75;">To‘g‘ri javobni tanla 😊</p>
+      <div class="actions">
+        <button class="btn-yes" id="yesBtn">Ha ❤️</button>
+        <button class="btn-no" id="noBtn">Yo‘q</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Yakun -->
+  <div class="final-stage" id="finalStage">
+    <div class="heart">💖</div>
+    <h2 style="margin:8px 0;">Uraaa! Bildim 😍</h2>
+    <p class="sub" id="finalText">Unda uchrashguncha! ❤️</p>
+  </div>
+
+  <button class="mute" id="muteBtn">🔊</button>
+  <!-- Shu papkaga videodagi qo'shiqni music.mp3 nomi bilan qo'ying -->
+  <audio id="bgm" src="music.mp3" loop preload="auto"></audio>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    tg?.ready();
+    tg?.expand();
+    tg?.setHeaderColor?.("#160208");
+    tg?.setBackgroundColor?.("#160208");
+
+    // URL yoki Telegram startapp dan ism va matnni olish
+    const params = new URLSearchParams(location.search);
+    let userName = params.get("name") || "Obidam";
+    let userSub  = params.get("sub")  || "senga bir gapim bor...";
+
+    const startParam = tg?.initDataUnsafe?.start_param;
+    if (startParam && !params.get("name")) {
+      try {
+        const decoded = JSON.parse(decodeURIComponent(escape(atob(startParam.replace(/-/g, "+").replace(/_/g, "/")))));
+        if (decoded.n) userName = decoded.n;
+        if (decoded.s) userSub  = decoded.s;
+      } catch (e) {}
+    }
+
+    // 25 ta til
+    const phrases = [
+      ["Men seni sevaman", "O‘zbekcha"],
+      ["Я тебя люблю", "Русский"],
+      ["Мен сені сүйемін", "Қазақша"],
+      ["Мен сени сүйөм", "Кыргызча"],
+      ["Seni seviyorum", "Türkçe"],
+      ["Mən səni sevirəm", "Azərbaycanca"],
+      ["I love you", "English"],
+      ["Je t’aime", "Français"],
+      ["Te amo", "Español"],
+      ["Ti amo", "Italiano"],
+      ["Ich liebe dich", "Deutsch"],
+      ["Eu te amo", "Português"],
+      ["Ik hou van jou", "Nederlands"],
+      ["Jag älskar dig", "Svenska"],
+      ["Jeg elsker dig", "Dansk"],
+      ["Jeg elsker deg", "Norsk"],
+      ["Minä rakastan sinua", "Suomi"],
+      ["Kocham cię", "Polski"],
+      ["Miluji tě", "Čeština"],
+      ["Te iubesc", "Română"],
+      ["Σ' αγαπώ", "Ελληνικά"],
+      ["사랑해", "한국어"],
+      ["愛してる", "日本語"],
+      ["我爱你", "中文"],
+      ["أحبك", "العربية"]
+    ];
+
+    // Orqa fon so'zlarini yaratish
+    const bg = document.getElementById("bgWords");
+    for (let k = 0; k < 25; k++) {
+      const span = document.createElement("span");
+      span.className = "bg-word";
+      span.textContent = phrases[k % phrases.length][0];
+      span.style.left = Math.random() * 88 + "%";
+      span.style.animationDuration = (14 + Math.random() * 14) + "s";
+      span.style.animationDelay = (-Math.random() * 20) + "s";
+      bg.appendChild(span);
+    }
+
+    // Boshida o'zi yoziladigan (typewriter) funksiya
+    function typeText(el, text, speed, callback) {
+      el.textContent = "";
+      el.classList.add("cursor");
+      let idx = 0;
+      const timer = setInterval(() => {
+        el.textContent += text[idx];
+        idx++;
+        if (idx >= text.length) {
+          clearInterval(timer);
+          el.classList.remove("cursor");
+          if (callback) callback();
+        }
+      }, speed);
+    }
+
+    const nameEl = document.getElementById("name");
+    const subEl = document.getElementById("sub");
+    const openBtn = document.getElementById("openBtn");
+
+    typeText(nameEl, userName, 110, () => {
+      setTimeout(() => {
+        typeText(subEl, userSub, 65, () => {
+          openBtn.style.opacity = "1";
+          openBtn.style.pointerEvents = "auto";
+        });
+      }, 250);
+    });
+
+    // Elementlar
+    const intro = document.getElementById("intro");
+    const stage = document.getElementById("stage");
+    const askStage = document.getElementById("askStage");
+    const finalStage = document.getElementById("finalStage");
+    const phraseEl = document.getElementById("phrase");
+    const langEl = document.getElementById("lang");
+    const counterEl = document.getElementById("counter");
+    const muteBtn = document.getElementById("muteBtn");
+    const bgm = document.getElementById("bgm");
+
+    let i = 0;
+
+    openBtn.onclick = () => {
+      tg?.HapticFeedback?.impactOccurred("medium");
+      intro.style.display = "none";
+      stage.style.display = "block";
+      muteBtn.style.display = "block";
+      bgm.play().catch(() => {});
+    };
+
+    function goToAsk() {
+      stage.style.display = "none";
+      askStage.style.display = "grid";
+    }
+
+    document.getElementById("skipBtn").onclick = (e) => {
+      e.stopPropagation();
+      goToAsk();
+    };
+
+    stage.onclick = () => {
+      tg?.HapticFeedback?.selectionChanged();
+      i++;
+      if (i >= phrases.length) {
+        goToAsk();
+        return;
+      }
+      phraseEl.style.opacity = 0;
+      setTimeout(() => {
+        phraseEl.textContent = phrases[i][0];
+        langEl.textContent = phrases[i][1];
+        counterEl.textContent = `${i + 1} / ${phrases.length}`;
+        phraseEl.style.opacity = 1;
+      }, 140);
+    };
+
+    // "Yo'q" tugmasi 5 marta qochadi, keyin "Ha" ga aylanadi
+    const noBtn = document.getElementById("noBtn");
+    const yesBtn = document.getElementById("yesBtn");
+    const askNote = document.getElementById("askNote");
+    let escapeCount = 0;
+    const maxEscapes = 5;
+
+    const funnyNotes = [
+      "Ey, qayoqqa? 😅",
+      "Yo‘q bosib bo‘lmaydi 😜",
+      "Yana bir urinib ko‘r 🤭",
+      "Baribir Ha deysan 😂",
+      "Tamom, endi bu ham Ha! ❤️"
+    ];
+
+    function showFinal() {
+      tg?.HapticFeedback?.notificationOccurred("success");
+      askStage.style.display = "none";
+      finalStage.style.display = "block";
+      document.getElementById("finalText").textContent = `${userName}, uchrashguncha! ❤️`;
+    }
+
+    function moveNoButton() {
+      if (escapeCount >= maxEscapes) {
+        showFinal();
+        return;
+      }
+      tg?.HapticFeedback?.impactOccurred("light");
+      askNote.textContent = funnyNotes[escapeCount];
+      escapeCount++;
+
+      if (escapeCount >= maxEscapes) {
+        // 5-martadan keyin "Ha" ga aylanadi
+        noBtn.textContent = "Ha ❤️";
+        noBtn.classList.add("turned-yes");
+        return;
+      }
+
+      const padding = 20;
+      const maxX = window.innerWidth - noBtn.offsetWidth - padding;
+      const maxY = window.innerHeight - noBtn.offsetHeight - padding;
+      const randomX = Math.max(padding, Math.floor(Math.random() * maxX));
+      const randomY = Math.max(padding, Math.floor(Math.random() * maxY));
+
+      noBtn.style.position = "fixed";
+      noBtn.style.zIndex = "20";
+      noBtn.style.left = randomX + "px";
+      noBtn.style.top = randomY + "px";
+    }
+
+    noBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      moveNoButton();
+    });
+    noBtn.addEventListener("touchstart", (e) => {
+      if (escapeCount < maxEscapes) {
+        e.preventDefault();
+        moveNoButton();
+      }
+    }, { passive: false });
+
+    yesBtn.addEventListener("click", showFinal);
+
+    muteBtn.onclick = (e) => {
+      e.stopPropagation();
+      bgm.muted = !bgm.muted;
+      muteBtn.textContent = bgm.muted ? "🔇" : "🔊";
+    };
+  </script>
+</body>
+</html>

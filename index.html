@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Senga bir gapim bor</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500;1,600&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(circle at 50% 44%,#8a0040,#3a001c 45%,#14000a);color:#fff;font-family:'Cormorant Garamond',serif;font-style:italic;text-align:center}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+.box{position:fixed;left:0;right:0;transition:opacity .6s}
+.hide{opacity:0;pointer-events:none;visibility:hidden}
+#start{top:32%;text-shadow:0 0 20px #1d0010}
+h1{font-size:64px;margin:0}p{font-size:22px;margin:8px 0}
+button{font:italic 600 22px 'Cormorant Garamond',serif;color:#fff;background:#d1004f;border:0;border-radius:40px;padding:12px 34px;cursor:pointer}
+#tip{position:fixed;top:calc(20px + env(safe-area-inset-top));left:0;right:0;opacity:.8;pointer-events:none}
+canvas{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#cap{bottom:calc(40px + env(safe-area-inset-bottom));pointer-events:none}
+#t{font-size:34px}#l{font-size:17px;opacity:.8}
+#next{bottom:calc(120px + env(safe-area-inset-bottom))}
+#game{top:0;bottom:0;background:#1d0010e6;padding-top:60px}
+#why{font-size:32px;padding:0 24px}
+#catch{position:fixed;left:40%;top:60%;font-size:44px;background:none;padding:10px;transition:left .5s,top .5s}
+#ask{top:0;bottom:0;background:#1d0010ee;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:20px}
+#btns{display:flex;gap:24px;margin-top:30px}
+#no{background:#555;transition:left .25s,top .25s}
+</style>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="box" id="start"><h1 id="name"></h1><p>senga bir gapim bor</p><br><button id="open">Ochish</button></div>
+<div class="box hide" id="tip">Istalgan so‘zni bosib turing</div>
+<div class="box hide" id="cap"><div id="t"></div><div id="l"></div></div>
+<div class="box hide" id="next"><button id="go">Yana bir savolim bor 💌</button></div>
+<div class="box hide" id="game">
+  <p>8 ta yurakchani tut 💗</p><p id="count">0 / 8</p>
+  <h2 id="why"></h2><button id="catch">💖</button><br><button id="done" class="hide">Davom etish</button>
+</div>
+<div class="box hide" id="ask">
+  <h1 id="q">Men bilan uchrashuvga chiqasanmi?</h1>
+  <p id="hint"></p>
+  <div id="btns"><button id="yes">Ha ❤️</button><button id="no">Yo‘q</button></div>
+</div>
+<audio id="music" src="music.mp3" loop></audio>
+
+<script>
+// Telegram mini app: to'liq ochiladi, surganda yopilib ketmaydi
+const tg = window.Telegram?.WebApp;
+tg?.ready(); tg?.expand(); tg?.disableVerticalSwipes?.();
+
+// ===== SHU YERNI O'ZGARTIRING =====
+const ISM = (new URLSearchParams(location.search).get("ism") || "Jonim").slice(0,25);
+const LANGS = [
+["Men seni sevaman","O‘zbekcha"],["Я тебя люблю","Русский"],["I love you","English"],
+["Seni seviyorum","Türkçe"],["Мен сені сүйемін","Қазақша"],["Мен сени сүйөм","Кыргызча"],
+["Дӯстат медорам","Тоҷикӣ"],["Je t’aime","Français"],["Ich liebe dich","Deutsch"],
+["Te quiero","Español"],["Ti amo","Italiano"],["사랑해","한국어"],
+["愛してる","日本語"],["我爱你","中文"],["أحبك","العربية"],
+["دوستت دارم","فارسی"],["मैं तुमसे प्यार करता हूँ","हिन्दी"],["Te iubesc","Română"]
+];
+// ==================================
+
+const $ = id => document.getElementById(id);
+$("name").textContent = ISM;
+const c = $("c"), x = c.getContext("2d");
+let W, H;
+function size(){
+  const d = Math.min(devicePixelRatio, 2);
+  W = innerWidth; H = innerHeight;
+  c.width = W*d; c.height = H*d;
+  x.setTransform(d,0,0,d,0,0);
+}
+size(); onresize = size;
+
+// so'zlarni oldindan chizib olamiz (tez ishlashi uchun)
+const words = LANGS.map(a=>a[0]).concat(Array(6).fill(ISM));
+const sprites = words.flatMap(w => ["#ff2f7d","#ff6fa5","#d1004f","#ffd6e6"].map(col=>{
+  const s = document.createElement("canvas"), g = s.getContext("2d");
+  s.width = 840; s.height = 128;
+  g.font = "italic 72px serif"; g.fillStyle = col;
+  g.shadowColor = "#ff1f78"; g.shadowBlur = 8;
+  g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText(w,420,64,820);
+  return s;
+}));
+
+// yurak shaklidagi nuqtalar
+const P = [];
+while(P.length < 1100){
+  const a = Math.random()*2.6-1.3, b = Math.random()*2.5-1.15;
+  const f = (a*a+b*b-1)**3 - a*a*b*b*b;
+  if(f > 0) continue;
+  P.push({
+    hx:a, hy:-b, hz:(Math.random()-.5)*Math.min(1,-f*4+.2),
+    rx:Math.random()*3-1.5, ry:Math.random()*3.6-1.8, rz:Math.random()-.5,
+    n:Math.random()*sprites.length|0, t:Math.random()*7, d:Math.random()*1800
+  });
+}
+
+let yaw = 0, pitch = 0, drag = null, timer = 0, zp = 0, prev = 0, foc = null, start = 0, lw = "", opened = false, k = 0, boom = 0, held = null, zoom = 0, fx = 0, fy = 0, time = 0;
+// uchuvchi yurakchalar, yulduzlar va uchar yulduz
+const F = Array.from({length:70}, (_,j)=>({x:Math.random(), y:Math.random(), v:.0004+Math.random()*.0012, s:8+Math.random()*14, h:j<25}));
+function extras(ms){
+  x.fillStyle = "#ffc2da";
+  for(const f of F){
+    if(f.h){ f.y -= f.v; if(f.y < -.05){ f.y = 1.05; f.x = Math.random(); } }
+    x.globalAlpha = f.h ? .55 : .2+.6*Math.abs(Math.sin(ms/600+f.s));
+    x.font = f.s+"px serif";
+    x.fillText(f.h?"♥":"✦", f.x*W + (f.h?Math.sin(ms/900+f.s)*15:0), f.y*H);
+  }
+  const t = (ms%6000)/900;          // har 6 sekundda uchar yulduz
+  if(t < 1){
+    const sx = W*(1.1-t*1.2), sy = H*(.05+t*.3);
+    const g = x.createLinearGradient(sx,sy,sx+90,sy-22);
+    g.addColorStop(0,"#fff"); g.addColorStop(1,"transparent");
+    x.globalAlpha = 1-t; x.strokeStyle = g; x.lineWidth = 2;
+    x.beginPath(); x.moveTo(sx,sy); x.lineTo(sx+90,sy-22); x.stroke();
+  }
+}
+function draw(ms){
+  if(!held && !drag) time += 16;            // bosib turilganda yurak to'xtab turadi
+  x.globalCompositeOperation = "source-over";
+  x.clearRect(0,0,W,H);
+  k += ((opened?1:0)-k)*.008;
+  const dt = Math.min(50, ms-prev); prev = ms;
+  zp = Math.max(0, Math.min(1, zp + (held?dt:-dt)/2200));
+  zoom = zp*zp*(3-2*zp);
+  boom *= .95;
+  const cy = H*.44;
+  // yurak urishi: ikki marta "duk-duk"
+  const t = (ms%1300)/1300;
+  const beat = Math.exp(-((t-.1)**2)*300) + .6*Math.exp(-((t-.3)**2)*300);
+  const R = Math.min(W*.33, H*.23) * (1 + .07*beat*k*(1-zoom));
+  // orqadagi nur
+  const g = x.createRadialGradient(W/2,cy,0,W/2,cy,R*1.5);
+  g.addColorStop(0,`rgba(255,20,110,${(.45+.25*beat)*k})`);
+  g.addColorStop(1,"rgba(255,20,110,0)");
+  x.fillStyle = g; x.globalAlpha = 1; x.fillRect(0,0,W,H);
+  x.globalCompositeOperation = "lighter";   // yorqinlik
+  const an = yaw + Math.sin(time/2500)*.5, cs = Math.cos(an), sn = Math.sin(an);
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const m = Math.pow(7, zoom);           // yaqinlashish kuchi
+  for(const p of P){
+    let q = opened ? Math.max(0, Math.min(1, (ms-start-p.d)/3500)) : 0;
+    q = q<.5 ? 4*q*q*q : 1-((-2*q+2)**3)/2;   // yumshoq boshlanib, yumshoq tugaydi
+    const px = p.rx+(p.hx-p.rx)*q, py = p.ry+(p.hy-p.ry)*q, pz = p.rz+(p.hz-p.rz)*q;
+    const X = px*cs+pz*sn, Z0 = pz*cs-px*sn;
+    const Y = py*cp-Z0*sp, Z = py*sp+Z0*cp;
+    const z = (1 + Z*.35) * (1 + boom*(1+p.rz));
+    p.sx = W/2+X*R*z; p.sy = cy+Y*R*z; p.z = Z;
+    const w = R*.42*z*m;
+    const dx = W/2+(fx-W/2)*(1-zoom)+(p.sx-fx)*m;
+    const dy = cy+(fy-cy)*(1-zoom)+(p.sy-fy)*m;
+    if(dx < -w || dx > W+w || dy < -w || dy > H+w) continue;
+    const tw = .15*Math.sin(ms/400+p.t);
+    x.globalAlpha = Math.max(.2, Math.min(1, .7+Z*.6+tw)) * (p===foc ? 1 : 1-zoom*.45);
+    x.drawImage(sprites[p.n], dx-w/2, dy-w*.076, w, w*.152);
+  }
+  extras(ms);
+  if(foc && zoom > .01){
+    x.globalCompositeOperation = "source-over";
+    const dx = W/2+(fx-W/2)*(1-zoom)+(foc.sx-fx)*m;
+    const dy = cy+(fy-cy)*(1-zoom)+(foc.sy-fy)*m;
+    x.globalAlpha = Math.min(1, zoom*2);
+    x.font = `italic 600 ${10+30*zoom}px 'Cormorant Garamond',serif`;
+    x.textAlign = "center"; x.textBaseline = "middle";
+    x.lineWidth = 6; x.strokeStyle = "#3a001c"; x.fillStyle = "#fff";
+    x.strokeText(words[foc.n>>2], dx, dy, W-30);
+    x.fillText(words[foc.n>>2], dx, dy, W-30);
+    x.textAlign = "start"; x.textBaseline = "alphabetic";
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+// so'zni bosib tursa yaqinlashadi
+c.onpointerdown = e => {
+  if(!opened) return;
+  c.setPointerCapture(e.pointerId);
+  const X = e.clientX, Y = e.clientY;
+  drag = {x:X, y:Y, moved:false};
+  clearTimeout(timer);
+  timer = setTimeout(()=>{          // qimirlatmay bosib tursa: zoom
+    let best = 1600;
+    for(const p of P){
+      const d = (p.sx-X)**2 + (p.sy-Y)**2 - p.z*200;
+      if(d < best){ best = d; held = p; }
+    }
+    if(held){ fx = held.sx; fy = held.sy; foc = held; }
+  }, 180);
+};
+c.onpointermove = e => {           // surib tursa: yurak aylanadi
+  if(!drag || held) return;
+  const mx = e.clientX-drag.x, my = e.clientY-drag.y;
+  if(!drag.moved && Math.hypot(mx,my) < 8) return;
+  drag.moved = true; clearTimeout(timer);
+  yaw += mx*.01;
+  pitch = Math.max(-1, Math.min(1, pitch - my*.008));
+  drag.x = e.clientX; drag.y = e.clientY;
+};
+c.onpointerup = c.onpointercancel = () => { clearTimeout(timer); held = drag = null; };
+c.oncontextmenu = e => e.preventDefault();
+
+// til har 4 sekundda almashadi
+let i = 0;
+function show(){
+  $("t").textContent = LANGS[i][0];
+  $("l").textContent = LANGS[i][1];
+  i = (i+1) % LANGS.length;
+}
+
+$("open").onclick = ()=>{
+  opened = true; start = performance.now();
+  $("music").play().catch(()=>{});
+  $("start").classList.add("hide");
+  show(); setInterval(show, 4000);
+  $("tip").classList.remove("hide");
+  setTimeout(()=>$("cap").classList.remove("hide"), 4500);
+  setTimeout(()=>$("next").classList.remove("hide"), 9000);
+};
+$("go").onclick = ()=>{
+  $("game").classList.remove("hide");
+  ["next","cap","tip"].forEach(id=>$(id).classList.add("hide"));
+};
+
+// o'yin: har bir yurakcha bitta sababni ochadi (matnlarni o'zgartiring)
+const SABAB = [
+  "Kulging butun kunimni yoritadi","Yoningda o‘zim bo‘la olaman","Ko‘zlaring juda chiroyli",
+  "Mehribonliging uchun","Sen bilan vaqt tez o‘tadi","Hatto jahling ham yoqimli",
+  "Meni tushunasan","Chunki sen — sensan ❤️"
+];
+let s = 0;
+$("catch").onclick = e => {
+  const h = e.currentTarget;
+  $("why").textContent = SABAB[s++];
+  $("count").textContent = s + " / " + SABAB.length;
+  if(s === SABAB.length){
+    h.classList.add("hide");
+    $("done").classList.remove("hide");
+    return;
+  }
+  h.style.left = 10 + Math.random()*65 + "%";
+  h.style.top = 50 + Math.random()*35 + "%";
+};
+$("done").onclick = ()=>{
+  $("game").classList.add("hide");
+  $("done").classList.add("hide");
+  $("ask").classList.remove("hide");
+};
+
+// Yo'q tugmasi qochadi, 5 marta urinishdan keyin Ha bo'ladi
+let n = 0, last = 0;
+const no = $("no");
+const gaplar = ["Ushlay olmaysan 😜","Yana urinib ko‘r 🙈","O‘ylab ko‘r 🥺","Oxirgi imkoniyat 😏","Bo‘ldi, boshqa yo‘l yo‘q 😍"];
+function run(e){
+  if(n >= 5){ if(e.type==="click" && Date.now()-last > 600) win(); return; }
+  e.preventDefault();
+  if(Date.now()-last < 300) return;
+  last = Date.now();
+  $("hint").textContent = gaplar[n++];
+  if(n === 5){
+    no.style.cssText = "background:#d1004f";
+    no.textContent = "Ha ❤️";
+    return;
+  }
+  no.style.position = "fixed";
+  no.style.left = 20 + Math.random()*(innerWidth - no.offsetWidth - 40) + "px";
+  no.style.top = 40 + Math.random()*(innerHeight - no.offsetHeight - 100) + "px";
+}
+["pointerenter","pointerdown","click"].forEach(t => no.addEventListener(t, run));
+
+function win(){
+  $("q").textContent = "Uraaa! 🥰";
+  $("hint").textContent = "Uchrashuvda ko‘rishamiz, " + ISM + " ❤️";
+  $("btns").remove();
+  boom = 2;
+}
+$("yes").onclick = win;
+</script>
+</body>
+</html>
